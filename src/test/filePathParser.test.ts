@@ -30,7 +30,7 @@ try {
 } catch {
     // The released 4.0.0 resolver only accepts plain CSV.
 }
-assert.equal(loader.version, '4.1.0', 'Normal tests require the adopted registry loader');
+assert.equal(loader.version, '4.2.0', 'Normal tests require the adopted registry loader');
 assert.ok(isExpandedNames, 'Installed loader must support plain TSV and JSON imports');
 const isLegacyLoader = false;
 

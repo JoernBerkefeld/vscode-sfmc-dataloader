@@ -11,7 +11,7 @@ describe('ESLint starred JSDoc configuration', () => {
         const eslint = new ESLint({ cwd: projectRoot });
         const config = await eslint.calculateConfigForFile(filePath);
         assert.strictEqual(
-            config.rules['unicorn/no-asterisk-prefix-in-documentation-comments'][0],
+            config?.rules?.['unicorn/no-asterisk-prefix-in-documentation-comments'][0],
             0
         );
     });

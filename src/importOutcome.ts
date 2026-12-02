@@ -3,7 +3,7 @@
  * No VS Code imports — safe to unit-test directly.
  *
  * The "Import completed:" and "Import problem:" prefixes are written by
- * sfmc-dataloader (lib/import-outcome.mjs, newer than 4.1.0); change them there as well.
+ * sfmc-dataloader (lib/import-outcome.mjs, 4.2.0 or newer); change them there as well.
  */
 
 /**
@@ -48,6 +48,11 @@ export type ImportOutcome = {
     First line of the error that stopped the run, if any.
      */
     stopError?: string;
+    /**
+    Logged error directly above `stopError`: the CLI logs the first line of some errors
+    with a prefix and prints their further lines without one.
+     */
+    stopErrorLead?: string;
     /**
     Last logged error, for runs that failed without any entry in `problems`.
      */
@@ -126,6 +131,10 @@ export function createImportOutcomeCollector() {
     // An error that stops the run is printed last, without a log prefix, possibly on several lines.
     let stopError: string | undefined;
     let isInStopError = false;
+    let stopErrorLead: string | undefined;
+    // Set while the last stderr line was a logged error that is not a result or total.
+    // Lines on stdout do not separate it from the unprefixed lines that follow on stderr.
+    let errorAbove: string | undefined;
 
     const onLogLine = (level: string, message: string): void => {
         const outcome = OUTCOME.exec(message);
@@ -143,11 +152,18 @@ export function createImportOutcomeCollector() {
         const log = LOG_LINE.exec(line);
         if (log) {
             onLogLine(log[1], log[2]);
+            const isPlainError =
+                log[1] === 'error' && !OUTCOME.test(log[2]) && !TOTALS.test(log[2]);
+            errorAbove = isPlainError ? log[2] : undefined;
             stopError = undefined;
+            stopErrorLead = undefined;
             isInStopError = false;
         } else if (!isInStopError && line.trim() && !NODE_NOTICE.test(line)) {
             stopError = line.trim();
+            stopErrorLead = errorAbove;
             isInStopError = true;
+        } else if (!isInStopError) {
+            errorAbove = undefined;
         }
     });
     return {
@@ -163,6 +179,7 @@ export function createImportOutcomeCollector() {
             moreCompleted: completed.more(),
             moreProblems: problems.more(),
             stopError,
+            stopErrorLead,
             lastError,
         }),
     };
@@ -190,8 +207,8 @@ export function buildOutcomeMessages(
     outcome: ImportOutcome
 ): OutcomeMessages {
     // Plain stderr text of a successful run is not a problem.
-    const problems =
-        isFailed && outcome.stopError ? [...outcome.problems, outcome.stopError] : outcome.problems;
+    const stop = [outcome.stopErrorLead, outcome.stopError].filter(Boolean).join(' ');
+    const problems = isFailed && stop ? [...outcome.problems, stop] : outcome.problems;
     const shown =
         isFailed && problems.length === 0 && outcome.lastError ? [outcome.lastError] : problems;
     const messages: OutcomeMessages = {};

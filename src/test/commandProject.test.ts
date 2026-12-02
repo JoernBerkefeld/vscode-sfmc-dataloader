@@ -36,7 +36,7 @@ const loaderManifest = path.join(path.dirname(loaderEntry), '..', 'package.json'
 const loaderVersion = (
     JSON.parse(filesystem.readFileSync(loaderManifest, 'utf8')) as { version: string }
 ).version;
-assert.equal(loaderVersion, '4.1.0', 'Normal tests require the adopted registry loader');
+assert.equal(loaderVersion, '4.2.0', 'Normal tests require the adopted registry loader');
 assert.ok(isExpandedNames, 'Installed loader must support plain TSV and JSON imports');
 const isLegacyLoader = false;
 

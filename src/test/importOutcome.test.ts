@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import Module from 'node:module';
 import path from 'node:path';
 import type * as vscode from 'vscode';
@@ -24,6 +27,7 @@ describe('createImportOutcomeCollector', () => {
             moreCompleted: 0,
             moreProblems: 0,
             stopError: undefined,
+            stopErrorLead: undefined,
             lastError: undefined,
         });
     });
@@ -49,6 +53,31 @@ describe('createImportOutcomeCollector', () => {
         const result = collector.result();
         assert.equal(result.stopError, 'Import stopped: not all files are saved as UTF-8.');
         assert.equal(result.lastError, 'Request failed');
+    });
+
+    it('keeps the logged first line of an error whose further lines have no prefix', () => {
+        const collector = createImportOutcomeCollector();
+        collector.stderr('14:03:22 error: Import stopped: not all files are saved as UTF-8.\n');
+        collector.stdout('14:03:22 info: unrelated\n');
+        collector.stderr(
+            'Special characters would be damaged. No data was changed.\n\nHow to fix\n'
+        );
+        const result = collector.result();
+        assert.equal(result.stopErrorLead, 'Import stopped: not all files are saved as UTF-8.');
+        assert.equal(
+            buildOutcomeMessages('r', true, result).problem,
+            'SFMC Data Loader r — what did not work: Import stopped: not all files are saved as UTF-8. Special characters would be damaged. No data was changed.'
+        );
+    });
+
+    it('does not join a result line or a total with the error that stopped the run', () => {
+        const collector = createImportOutcomeCollector();
+        collector.stderr(
+            '14:03:22 error: Import problem: a\n14:03:22 error: Total import problems: 1\n'
+        );
+        collector.stderr('Stopped\n');
+        assert.equal(collector.result().stopErrorLead, undefined);
+        assert.equal(collector.result().stopError, 'Stopped');
     });
 
     it('does not treat earlier plain stderr text as the final error', () => {
@@ -98,6 +127,7 @@ describe('createImportOutcomeCollector', () => {
             moreCompleted: 0,
             moreProblems: 0,
             stopError: undefined,
+            stopErrorLead: undefined,
             lastError: undefined,
         });
     });
@@ -255,5 +285,62 @@ describe('runMcdataWithProgress result notifications', () => {
         assert.equal(result.warnings.length, 1);
         assert.equal(result.errors.length, 1);
         assert.equal(result.infos.length, 1);
+    });
+});
+
+describe('installed loader output', () => {
+    it('reports a file that is not UTF-8 as a problem, without contacting an org', () => {
+        const loaderRoot = path.resolve(__dirname, '../../../node_modules/sfmc-dataloader');
+        const manifest = JSON.parse(
+            readFileSync(path.join(loaderRoot, 'package.json'), 'utf8')
+        ) as {
+            version: string;
+        };
+        assert.equal(manifest.version, '4.2.0');
+        const project = mkdtempSync(path.join(os.tmpdir(), 'vscode-loader-outcome-'));
+        writeFileSync(
+            path.join(project, '.mcdatarc.json'),
+            JSON.stringify({ credentials: { C: { businessUnits: { B: 123 } } } })
+        );
+        writeFileSync(
+            path.join(project, '.mcdata-auth.json'),
+            JSON.stringify({
+                C: {
+                    client_id: 'synthetic',
+                    client_secret: 'synthetic',
+                    auth_url: 'https://mcabcdefghijklmnopqrstuvwxyz.auth.marketingcloudapis.com/',
+                },
+            })
+        );
+        const file = path.join(project, 'Customers.csv');
+        // "id" and a Latin-1 "ä": the encoding check stops the run before any request.
+        writeFileSync(file, Buffer.from('id\nä\n', 'latin1'));
+        const run = spawnSync(
+            process.execPath,
+            [
+                path.join(loaderRoot, 'bin', 'mcdata.mjs'),
+                'import',
+                'C/B',
+                '--file',
+                file,
+                '--no-backup-before-import',
+            ],
+            { cwd: project, encoding: 'utf8', timeout: 30_000 }
+        );
+        assert.equal(run.status, 1, run.stdout + run.stderr);
+        const collector = createImportOutcomeCollector();
+        collector.stdout(run.stdout);
+        collector.stderr(run.stderr);
+        collector.flush();
+        const result = collector.result();
+        assert.deepEqual(result.completed, []);
+        assert.deepEqual(result.problems, []);
+        assert.equal(result.lastError, 'Import stopped: not all files are saved as UTF-8.');
+        const messages = buildOutcomeMessages('r', true, result);
+        assert.match(
+            messages.problem ?? '',
+            /^SFMC Data Loader r — what did not work: Import stopped: not all files are saved as UTF-8\. \S/
+        );
+        assert.equal(messages.completed, undefined);
     });
 });

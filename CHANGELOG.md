@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.2.0] — 2026-12-02
 
 ### Added
 
@@ -11,7 +11,17 @@
 - When a run ends, what did not work and what worked are shown as two separate notifications instead of one "finished" or "exited with code" message:
   - The error notification lists every import that had a problem, and the error that stopped the run.
   - The information notification lists every import that completed.
-  - The separate list of completed imports needs an `mcdata` CLI newer than 4.1.0. With an older CLI, a failed run now shows its error text; otherwise the previous messages stay.
+  - The bundled loader 4.2.0 provides the separate list of completed imports. An external workspace, PATH or custom `mcdata` CLI older than 4.2.0 shows the previous messages; a failed run then shows its error text.
+- Adopt bundled [loader 4.2.0](https://github.com/JoernBerkefeld/sfmc-dataloader/releases/tag/v4.2.0) from loader 4.1.0 shipped in extension 3.1.0. Parser [5.0.0](https://github.com/JoernBerkefeld/csv-parser/releases/tag/v5.0.0) is unchanged; there are no intermediate loader releases.
+- Imports check that every Data Extension key exists before backup and clear. A missing key is skipped and reported; the other imports of the same run still happen.
+- Files that are not valid UTF-8 are rejected before anything is changed. The message explains how to get a correct file: export it again and do not open it in Excel before importing.
+- These checks ship in the bundled fallback (default `bundled`, or `auto` when no external CLI is found). Workspace, PATH and custom CLIs are managed separately and must be upgraded to loader 4.2.0 to get them. The extension does not upgrade external installations.
+
+### Fixed
+
+- A request that finished with row errors is now reported as a problem, with the reason for each failed row.
+- If an import fails after the old rows were already deleted by the clear, the message says so.
+- Cross-BU imports handle a target or key that is named more than once only once.
 
 ## [3.1.0] — 2026-11-05
 

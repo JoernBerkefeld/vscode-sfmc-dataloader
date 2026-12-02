@@ -102,18 +102,18 @@ for (const menu of ['explorer/context', 'editor/title/context', 'editor/context'
         assert.ok(patterns.some((pattern) => pattern.test(name)), `${menu}: ${name}`);
     }
 }
-assert.equal(manifest.devDependencies['sfmc-dataloader'], '^4.1.0');
+assert.equal(manifest.devDependencies['sfmc-dataloader'], '^4.2.0');
 assert.equal(manifest.devDependencies['sfmc-dataloader'], sourceManifest.devDependencies['sfmc-dataloader']);
 const lock = JSON.parse(readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
-assert.equal(lock.packages[''].devDependencies['sfmc-dataloader'], '^4.1.0');
-assert.equal(lock.packages['node_modules/sfmc-dataloader'].version, '4.1.0');
+assert.equal(lock.packages[''].devDependencies['sfmc-dataloader'], '^4.2.0');
+assert.equal(lock.packages['node_modules/sfmc-dataloader'].version, '4.2.0');
 assert.equal(
     lock.packages['node_modules/sfmc-dataloader'].resolved,
-    'https://registry.npmjs.org/sfmc-dataloader/-/sfmc-dataloader-4.1.0.tgz'
+    'https://registry.npmjs.org/sfmc-dataloader/-/sfmc-dataloader-4.2.0.tgz'
 );
 assert.equal(
     JSON.parse(readFileSync(path.join(root, 'node_modules/sfmc-dataloader/package.json'), 'utf8')).version,
-    '4.1.0'
+    '4.2.0'
 );
 assert.equal(manifest.engines.vscode, '^1.101.0');
 assert.equal(
@@ -126,7 +126,7 @@ assert.equal(
 );
 assert.equal(
     execFileSync(process.execPath, [cli, '--version'], { cwd: temporary, encoding: 'utf8' }).trim(),
-    '4.1.0'
+    '4.2.0'
 );
 assert.match(
     execFileSync(process.execPath, [cli, '--help'], { cwd: temporary, encoding: 'utf8' }),
