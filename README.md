@@ -34,7 +34,7 @@ npm install sfmc-dataloader
 
 These commands open a guided QuickPick workflow:
 
-- **Export DE Data:** **Select credential** → **Business Unit** → **From DE list** (search by name/key, select multiple) or **Enter DE keys manually**. A missing session cache is fetched automatically; **Refresh DE Cache** explicitly reloads it. Multi-BU palette exports retain manual key entry. Format and file-splitting options follow the selected project's settings.
+- **Export DE Data:** **Select credential** → **Business Unit** → **From DE list** (search by name/key, select multiple) or **Enter DE keys manually**. A missing session cache is fetched automatically; **Refresh DE Cache** explicitly reloads it. **Export DE Data (Multi-BU)** offers the same two choices; its DE list comes from the **first selected BU** and the keys are not checked against the other selected BUs. Format and file-splitting options follow the selected project's settings.
 - **Import DE Data:** **Select credential** → **Business Unit** → **By DE key** (searchable DE list or manual keys) or **By file path** (one or more data files). The DE list describes the target BU; matching local exports must already exist. Cross-BU API imports offer the source BU's DE list, not a validation of every target. Then choose mode, backup, and optional clear behavior as configured.
 
 Every import route shows a native **Import Confirmation** dialog with
@@ -122,6 +122,12 @@ Contributed settings come from the extension `package.json` manifest. After the 
 ## How it works
 
 The extension reads `.mcdevrc.json` (mcdev projects) or `.mcdatarc.json` (standalone mcdata projects) to populate credential and BU quick-picks. It then constructs a `mcdata export`, `mcdata import`, or `mcdata init` command and runs it as a **subprocess** with the project root as the working directory, logging to the **SFMC Data Loader** output channel.
+
+**Results:** when a run ends, **what did not work** and **what worked** are shown as two separate notifications, each with **More Details** to open the output channel:
+
+- The error notification lists every import that had a problem, and the error that stopped the run if there was one.
+- The information notification lists every import that completed.
+- The separate list of completed imports needs an `mcdata` CLI newer than 4.1.0. With an older CLI you see the error that stopped the run, or the general success or exit-code message as before.
 
 **DE cache (Refresh DE cache / Export from DE list):** the extension calls the `sfmc-dataloader` library in-process (`fetchDeList`) to retrieve Data Extension names and customer keys via the Marketing Cloud SOAP API. That path does **not** shell out to `mcdata`. All **import and export of row data** still goes through the `mcdata` CLI subprocess.
 

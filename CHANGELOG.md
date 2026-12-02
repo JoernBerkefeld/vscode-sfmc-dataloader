@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Export DE Data (Multi-BU)** in the Command Palette now offers the searchable Data Extension list as well as manual key entry. The list comes from the first selected Business Unit; keys are not checked against the other selected BUs.
+
+### Changed
+
+- When a run ends, what did not work and what worked are shown as two separate notifications instead of one "finished" or "exited with code" message:
+  - The error notification lists every import that had a problem, and the error that stopped the run.
+  - The information notification lists every import that completed.
+  - The separate list of completed imports needs an `mcdata` CLI newer than 4.1.0. With an older CLI, a failed run now shows its error text; otherwise the previous messages stay.
+
 ## [3.1.0] — 2026-11-05
 
 ### Added

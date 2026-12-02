@@ -3,6 +3,7 @@ import { getProjectConfiguration as getProjectConfig } from './config';
 import { StringDecoder } from 'node:string_decoder';
 import * as vscode from 'vscode';
 import { mapMcdataRunStatus, trackCommandOutcome } from './commandTelemetry';
+import { buildOutcomeMessages, createImportOutcomeCollector } from './importOutcome';
 import { appendMcdataDebugArgument } from './mcdataDebugArguments';
 import { resolveMcdataLaunch } from './mcdataPrefix';
 import { buildMcdataCommandDisplay } from './mcdataShellCommand';
@@ -71,6 +72,7 @@ export async function runMcdataWithProgress(
     const runLabel = `${run.tag} ${runContext}`;
     const runOutput = createTaggedMcdataOutput(outputChannel, run.tag);
     let outcome: McdataProcessOutcome;
+    const results = createImportOutcomeCollector();
     runOutput.appendLine(`START ${runContext} — ${diagnostics.redact(options.progressTitle)}`);
     runOutput.appendLine(commandLine);
     try {
@@ -88,7 +90,8 @@ export async function runMcdataWithProgress(
                     finalArguments,
                     runOutput,
                     token,
-                    progress
+                    progress,
+                    results
                 );
             }
         );
@@ -116,50 +119,64 @@ export async function runMcdataWithProgress(
         outputChannel.show(true);
     };
 
+    const notify = async (
+        show: (message: string, ...items: string[]) => Thenable<string | undefined>,
+        message: string
+    ): Promise<void> => {
+        if ((await show(message, MORE_DETAILS)) === MORE_DETAILS) openDetails();
+    };
+    // What did not work and what worked are separate notifications, shown at the same time.
+    const messages = buildOutcomeMessages(runLabel, outcome.status === 'failed', results.result());
+    const reported: Promise<void>[] = [];
+    if (messages.problem) {
+        reported.push(notify(vscode.window.showErrorMessage, messages.problem));
+    }
+    if (messages.completed && !options.suppressSuccessNotification) {
+        reported.push(notify(vscode.window.showInformationMessage, messages.completed));
+    }
+
     switch (outcome.status) {
         case 'success': {
-            if (options.suppressSuccessNotification) break;
-            const choice = await vscode.window.showInformationMessage(
-                `SFMC Data Loader ${runLabel}: mcdata finished successfully.`,
-                MORE_DETAILS
+            if (options.suppressSuccessNotification || messages.completed) break;
+            reported.push(
+                notify(
+                    vscode.window.showInformationMessage,
+                    `SFMC Data Loader ${runLabel}: mcdata finished successfully.`
+                )
             );
-            if (choice === MORE_DETAILS) {
-                openDetails();
-            }
             break;
         }
         case 'failed': {
+            if (messages.problem) break;
             const code = outcome.exitCode;
-            const choice = await vscode.window.showErrorMessage(
-                `SFMC Data Loader ${runLabel}: mcdata exited with code ${code === null ? 'unknown' : String(code)}.`,
-                MORE_DETAILS
+            reported.push(
+                notify(
+                    vscode.window.showErrorMessage,
+                    `SFMC Data Loader ${runLabel}: mcdata exited with code ${code === null ? 'unknown' : String(code)}.`
+                )
             );
-            if (choice === MORE_DETAILS) {
-                openDetails();
-            }
             break;
         }
         case 'cancelled': {
-            const choice = await vscode.window.showWarningMessage(
-                `SFMC Data Loader ${runLabel}: local mcdata process cancelled. Remote work already accepted may continue.`,
-                MORE_DETAILS
+            reported.push(
+                notify(
+                    vscode.window.showWarningMessage,
+                    `SFMC Data Loader ${runLabel}: local mcdata process cancelled. Remote work already accepted may continue.`
+                )
             );
-            if (choice === MORE_DETAILS) {
-                openDetails();
-            }
             break;
         }
         case 'spawn_error': {
-            const choice = await vscode.window.showErrorMessage(
-                `SFMC Data Loader ${runLabel}: failed to start mcdata (${outcome.message}).`,
-                MORE_DETAILS
+            reported.push(
+                notify(
+                    vscode.window.showErrorMessage,
+                    `SFMC Data Loader ${runLabel}: failed to start mcdata (${outcome.message}).`
+                )
             );
-            if (choice === MORE_DETAILS) {
-                openDetails();
-            }
             break;
         }
     }
+    await Promise.all(reported);
     return outcome;
 }
 
@@ -341,7 +358,8 @@ async function executeMcdata(
     arguments_: string[],
     channel: Pick<vscode.OutputChannel, 'append' | 'appendLine'>,
     token: vscode.CancellationToken,
-    progress: vscode.Progress<{ message?: string; increment?: number }>
+    progress: vscode.Progress<{ message?: string; increment?: number }>,
+    results: Pick<ReturnType<typeof createImportOutcomeCollector>, 'stdout' | 'stderr' | 'flush'>
 ): Promise<McdataProcessOutcome> {
     const diagnostics = createSafeDiagnostics([...launch.prefixArgs, ...arguments_]);
     const reportBatchFromLine = createBatchProgressLineHandler({
@@ -356,10 +374,12 @@ async function executeMcdata(
     const stdout = createSafeStream(diagnostics, (text) => {
         channel.append(text);
         stdoutParser.append(text);
+        results.stdout(text);
     });
     const stderr = createSafeStream(diagnostics, (text) => {
         channel.append(text);
         stderrParser.append(text);
+        results.stderr(text);
     });
     const outcome = await mcdataProcesses.run({
         cwd,
@@ -373,6 +393,7 @@ async function executeMcdata(
     stderr.flush();
     stdoutParser.flush();
     stderrParser.flush();
+    results.flush();
     if (outcome.status === 'cancelled') {
         channel.appendLine('');
         channel.appendLine('Local process cancelled. Remote work already submitted may continue.');

@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { promptDeKeys } from '../deKeyPicker';
+import { selectDeKeys } from '../deKeyPicker';
 import {
     selectProjectRoot,
     getProjectConfiguration as getProjectConfig,
@@ -61,7 +61,17 @@ async function exportDEMultiBU(context: vscode.ExtensionContext): Promise<void> 
     );
     if (!selectedBUs || selectedBUs.length === 0) return;
 
-    const deKeys = await promptDeKeys('SFMC Data — Export DE key(s)');
+    // Like the app: the list comes from the first selected BU only.
+    const listBu = selectedBUs[0].label;
+    const deKeys = await selectDeKeys(
+        projectRoot,
+        credential,
+        listBu,
+        'SFMC Data — Export DE key(s)',
+        selectedBUs.length > 1
+            ? `List of ${credential}/${listBu}; keys are not checked against the other selected BUs`
+            : `List of ${credential}/${listBu}`
+    );
     if (!deKeys) return;
 
     const config = getProjectConfig(projectRoot);

@@ -402,7 +402,6 @@ describe('commands composed with real project selection and folder settings', ()
             assert.ok(result.runs[0].arguments.includes('Orders'));
             assert.ok(result.runs[0].arguments.includes('Customers'));
         });
-        if (route[0] === 'exportDEMultiBU') continue;
         it(`${route[0]} reuses searchable cached selection`, async () => {
             const result = await invoke(route, 'sole', undefined, {}, { list: true });
             assert.equal(result.runs.length, 1);
